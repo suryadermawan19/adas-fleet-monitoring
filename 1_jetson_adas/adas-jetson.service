@@ -1,0 +1,21 @@
+# Autostart program ADAS saat Jetson menyala (opsional, dipakai saat uji di mobil)
+# Pasang:
+#   1) ganti USERNAME & path di bawah sesuai Jetson-mu
+#   2) sudo cp adas-jetson.service /etc/systemd/system/
+#   3) sudo systemctl daemon-reload && sudo systemctl enable --now adas-jetson
+# Lihat log: journalctl -u adas-jetson -f
+[Unit]
+Description=ADAS Jetson (deteksi kantuk + objek + dashboard)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=USERNAME
+WorkingDirectory=/home/USERNAME/adas-jetson
+ExecStart=/usr/bin/python3 /home/USERNAME/adas-jetson/main.py
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

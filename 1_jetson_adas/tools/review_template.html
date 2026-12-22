@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review Deteksi Objek</title>
+<style>
+  :root { --bg:#f1f4f8; --card:#fff; --b:#e2e8f0; --t:#0f172a; --m:#64748b; --acc:#0f766e; --bad:#dc2626; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--t); }
+  header { position:sticky; top:0; z-index:5; background:#0b1220; color:#e2e8f0; padding:10px 18px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0 12px 0 0; }
+  .pill { background:#1e293b; padding:4px 10px; border-radius:999px; font-size:12px; }
+  .pill b { color:#5eead4; }
+  button { border:1px solid var(--b); background:#fff; border-radius:8px; padding:6px 12px; cursor:pointer; font-size:13px; }
+  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
+  header button { background:#1e293b; color:#e2e8f0; border-color:#334155; }
+  header button.primary { background:var(--acc); border-color:var(--acc); }
+  main { max-width:1200px; margin:0 auto; padding:16px; }
+  .help { background:#fff; border:1px solid var(--b); border-radius:10px; padding:12px 16px; font-size:13px; line-height:1.55; margin-bottom:14px; }
+  .help code { background:#eef2f7; padding:0 4px; border-radius:4px; }
+  .frame { background:var(--card); border:1px solid var(--b); border-radius:10px; padding:12px; margin-bottom:12px; display:grid; grid-template-columns:420px 1fr; gap:14px; }
+  .frame.done { border-color:#99f6e4; }
+  .frame img { width:100%; border-radius:6px; cursor:zoom-in; background:#000; }
+  .meta { font-size:12px; color:var(--m); margin-bottom:6px; display:flex; gap:10px; flex-wrap:wrap; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { border-bottom:1px solid var(--b); padding:5px 6px; text-align:center; }
+  th:first-child, td:first-child { text-align:left; }
+  input[type=number] { width:58px; padding:4px; border:1px solid var(--b); border-radius:6px; text-align:center; font-size:13px; }
+  input.err { border-color:var(--bad); background:#fef2f2; }
+  .fcw { margin-top:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:13px; }
+  .tag { padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; color:#fff; }
+  .tag.dekat { background:var(--bad); } .tag.aman { background:#16a34a; }
+  .row-actions { margin-top:10px; display:flex; gap:8px; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.8); display:none; place-items:center; z-index:10; }
+  .modal img { max-width:95vw; max-height:92vh; }
+  @media (max-width:900px){ .frame { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Review Deteksi Objek</h1>
+  <span class="pill" id="info"></span>
+  <span class="pill">Selesai: <b id="progress">0</b></span>
+  <span class="pill">Precision: <b id="p">–</b></span>
+  <span class="pill">Recall: <b id="r">–</b></span>
+  <span class="pill">Akurasi FCW: <b id="fa">–</b></span>
+  <span style="flex:1"></span>
+  <button onclick="resetAll()">Reset</button>
+  <button class="primary" onclick="exportCsv()">⬇ Ekspor CSV</button>
+</header>
+<main>
+  <div class="help">
+    <b>Cara mengisi tiap frame</b> (lihat gambar, kotak diberi nomor <code>#1, #2, …</code>):
+    <ul style="margin:6px 0 0 18px; padding:0">
+      <li><b>Prediksi</b> = jumlah kotak dari model (otomatis).</li>
+      <li><b>Sebenarnya</b> = jumlah objek kelas itu yang <i>benar-benar terlihat jelas</i> di gambar (termasuk yang tidak dikotaki).</li>
+      <li><b>Benar</b> = jumlah kotak yang tepat (kelasnya benar &amp; mengenai objek). Tidak boleh melebihi Prediksi maupun Sebenarnya.</li>
+      <li><b>FCW</b>: apakah menurutmu kendaraan di depan memang <i>terlalu dekat</i> di frame ini?</li>
+      <li>Tombol <b>"Semua benar"</b> mengisi otomatis bila hasil model sudah tepat, lalu koreksi jika perlu.</li>
+    </ul>
+    Isian tersimpan otomatis di browser ini. Setelah selesai klik <b>Ekspor CSV</b>, lalu hitung dengan
+    <code>python tools/hitung_metrik.py review_*.csv</code>.
+  </div>
+  <div id="list"></div>
+</main>
+<div class="modal" id="modal" onclick="this.style.display='none'"><img id="modalImg" alt=""></div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const CLASSES = ['car','motorcycle','truck','bus','person','bicycle'];
+const L = DATA.labels;
+const KEY = 'review_' + DATA.meta.video + '_' + DATA.meta.kondisi;
+let S = {};
+try { S = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { S = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const val = (fid, k) => (S[fid] || {})[k];
+const num = (v) => (v === '' || v === undefined || v === null) ? null : Number(v);
+
+document.getElementById('info').textContent =
+  DATA.meta.video + ' · ' + DATA.meta.kondisi + ' · ' + DATA.frames.length + ' frame · inferensi ' + DATA.meta.inferensi_ms_rata2 + ' ms';
+
+function render() {
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  DATA.frames.forEach((f) => {
+    const div = document.createElement('div');
+    div.className = 'frame';
+    div.id = 'f' + f.id;
+    let rows = '';
+    CLASSES.forEach((c) => {
+      const pred = f.pred[c] || 0;
+      rows += `<tr><td>${L[c]}</td><td>${pred}</td>
+        <td><input type="number" min="0" data-f="${f.id}" data-k="gt_${c}" value="${val(f.id, 'gt_' + c) ?? ''}"></td>
+        <td><input type="number" min="0" data-f="${f.id}" data-k="tp_${c}" value="${val(f.id, 'tp_' + c) ?? ''}" ${pred === 0 ? 'disabled' : ''}></td></tr>`;
+    });
+    const truth = val(f.id, 'fcw_truth');
+    div.innerHTML = `
+      <div><img src="${f.file}" loading="lazy" onclick="zoom('${f.file}')" alt="frame ${f.id}"></div>
+      <div>
+        <div class="meta"><b>Frame #${f.id}</b><span>detik ${f.t}</span><span>${f.kondisi}</span><span>inferensi ${f.ms} ms</span></div>
+        <table><thead><tr><th>Kelas</th><th>Prediksi</th><th>Sebenarnya</th><th>Benar</th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="fcw">FCW sistem: <span class="tag ${f.fcw ? 'dekat' : 'aman'}">${f.fcw ? 'DEKAT' : 'aman'}</span>
+          Menurutmu:
+          <label><input type="radio" name="fcw${f.id}" value="1" ${truth === 1 ? 'checked' : ''}> terlalu dekat</label>
+          <label><input type="radio" name="fcw${f.id}" value="0" ${truth === 0 ? 'checked' : ''}> aman</label>
+        </div>
+        <div class="row-actions"><button onclick="allCorrect(${f.id})">✓ Semua benar</button></div>
+      </div>`;
+    list.appendChild(div);
+  });
+  list.querySelectorAll('input[type=number]').forEach((el) => el.addEventListener('input', onInput));
+  list.querySelectorAll('input[type=radio]').forEach((el) => el.addEventListener('change', (e) => {
+    const fid = Number(e.target.name.slice(3));
+    S[fid] = S[fid] || {}; S[fid].fcw_truth = Number(e.target.value); save(); refresh();
+  }));
+  refresh();
+}
+
+function onInput(e) {
+  const fid = Number(e.target.dataset.f), k = e.target.dataset.k;
+  S[fid] = S[fid] || {};
+  S[fid][k] = e.target.value === '' ? '' : Math.max(0, Math.floor(Number(e.target.value)));
+  save(); refresh();
+}
+
+function allCorrect(fid) {
+  const f = DATA.frames.find((x) => x.id === fid);
+  S[fid] = S[fid] || {};
+  CLASSES.forEach((c) => { const p = f.pred[c] || 0; S[fid]['gt_' + c] = p; S[fid]['tp_' + c] = p; });
+  S[fid].fcw_truth = f.fcw ? 1 : 0;
+  save(); render();
+  document.getElementById('f' + fid).scrollIntoView({ block: 'nearest' });
+}
+
+function frameDone(f) {
+  const s = S[f.id] || {};
+  if (s.fcw_truth === undefined) return false;
+  return CLASSES.every((c) => num(s['gt_' + c]) !== null && ((f.pred[c] || 0) === 0 || num(s['tp_' + c]) !== null));
+}
+
+function refresh() {
+  let done = 0, TP = 0, P = 0, G = 0, fc = 0, fn = 0;
+  DATA.frames.forEach((f) => {
+    const s = S[f.id] || {};
+    const el = document.getElementById('f' + f.id);
+    CLASSES.forEach((c) => {
+      const pred = f.pred[c] || 0, gt = num(s['gt_' + c]), tp = pred === 0 ? 0 : num(s['tp_' + c]);
+      const inp = el.querySelector(`[data-k="tp_${c}"]`);
+      const bad = tp !== null && (tp > pred || (gt !== null && tp > gt));
+      if (inp) inp.classList.toggle('err', bad);
+    });
+    const ok = frameDone(f);
+    el.classList.toggle('done', ok);
+    if (!ok) return;
+    done++;
+    CLASSES.forEach((c) => { const pred = f.pred[c] || 0; P += pred; G += num(s['gt_' + c]); TP += pred ? num(s['tp_' + c]) : 0; });
+    fn++; if ((f.fcw ? 1 : 0) === s.fcw_truth) fc++;
+  });
+  document.getElementById('progress').textContent = done + ' / ' + DATA.frames.length;
+  document.getElementById('p').textContent = P ? (TP / P * 100).toFixed(1) + '%' : '–';
+  document.getElementById('r').textContent = G ? (TP / G * 100).toFixed(1) + '%' : '–';
+  document.getElementById('fa').textContent = fn ? (fc / fn * 100).toFixed(1) + '%' : '–';
+}
+
+function exportCsv() {
+  const rows = [['jenis','frame','waktu_detik','kondisi','kelas','prediksi','sebenarnya','benar','fp','fn','inferensi_ms','video']];
+  let skipped = 0;
+  DATA.frames.forEach((f) => {
+    if (!frameDone(f)) { skipped++; return; }
+    const s = S[f.id];
+    CLASSES.forEach((c) => {
+      const pred = f.pred[c] || 0, gt = num(s['gt_' + c]), tp = pred ? Math.min(num(s['tp_' + c]), pred, gt) : 0;
+      rows.push(['objek', f.id, f.t, f.kondisi, c, pred, gt, tp, pred - tp, gt - tp, f.ms, DATA.meta.video]);
+    });
+    const sys = f.fcw ? 1 : 0, tr = s.fcw_truth;
+    rows.push(['fcw', f.id, f.t, f.kondisi, 'FCW', sys, tr, (sys && tr) ? 1 : 0, (sys && !tr) ? 1 : 0, (!sys && tr) ? 1 : 0, f.ms, DATA.meta.video]);
+  });
+  if (rows.length === 1) { alert('Belum ada frame yang selesai diisi.'); return; }
+  if (skipped && !confirm(skipped + ' frame belum lengkap dan tidak ikut diekspor. Lanjutkan?')) return;
+  const csv = rows.map((r) => r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+  a.download = 'review_' + DATA.meta.video.replace(/\.[^.]+$/, '') + '_' + DATA.meta.kondisi + '.csv';
+  a.click();
+}
+
+function resetAll() { if (confirm('Hapus semua isian?')) { S = {}; save(); render(); } }
+function zoom(src) { document.getElementById('modalImg').src = src; document.getElementById('modal').style.display = 'grid'; }
+render();
+</script>
+</body>
+</html>

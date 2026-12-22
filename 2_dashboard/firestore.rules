@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOperator() { return request.auth != null && request.auth.token.email == 'EMAIL_OPERATOR'; }
+    function isDevice()   { return request.auth != null && request.auth.token.email == 'EMAIL_PERANGKAT'; }
+
+    // Riwayat peringatan: Jetson membuat, operator membaca dan menandai tindak lanjut
+    match /events/{eventId} {
+      allow read: if isOperator();
+      allow create: if isDevice();
+      allow update: if isOperator()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acknowledged', 'ackBy', 'ackAt']);
+      allow delete: if false;
+    }
+    // Data armada: operator kelola, Jetson hanya membuat bila belum ada
+    match /vehicles/{vehicleId} {
+      allow read: if isOperator() || isDevice();
+      allow create: if isOperator() || isDevice();
+      allow update, delete: if isOperator();
+    }
+    // Pengaturan dashboard (batas awal data resmi)
+    match /settings/{docId} {
+      allow read, write: if isOperator();
+    }
+    // Selain di atas: tertutup
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
