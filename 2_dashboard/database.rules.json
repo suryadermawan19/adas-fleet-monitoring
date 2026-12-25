@@ -3,19 +3,19 @@
     "live": {
       ".read": "auth != null && (auth.token.email == 'EMAIL_OPERATOR' || auth.token.email == 'EMAIL_PERANGKAT')",
       "$vehicleId": {
-        ".write": "auth != null && auth.token.email == 'EMAIL_PERANGKAT'"
+        ".write": "auth != null && (auth.token.email == 'EMAIL_PERANGKAT' || (auth.token.email == 'EMAIL_OPERATOR' && !newData.exists()))"
       }
     },
     "stream": {
       "$vehicleId": {
         ".read": "auth != null && auth.token.email == 'EMAIL_OPERATOR'",
-        ".write": "auth != null && auth.token.email == 'EMAIL_PERANGKAT'"
+        ".write": "auth != null && (auth.token.email == 'EMAIL_PERANGKAT' || (auth.token.email == 'EMAIL_OPERATOR' && !newData.exists()))"
       }
     },
     "streamInfo": {
       "$vehicleId": {
         ".read": "auth != null && auth.token.email == 'EMAIL_OPERATOR'",
-        ".write": "auth != null && auth.token.email == 'EMAIL_PERANGKAT'"
+        ".write": "auth != null && (auth.token.email == 'EMAIL_PERANGKAT' || (auth.token.email == 'EMAIL_OPERATOR' && !newData.exists()))"
       }
     },
     "control": {

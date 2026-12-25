@@ -28,3 +28,6 @@ models/
 __pycache__/
 *.pyc
 *.zip
+
+# Guidebook
+docs/.vitepress/cache/

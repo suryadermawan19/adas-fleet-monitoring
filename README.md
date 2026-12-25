@@ -11,7 +11,7 @@
 ![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Firebase-Backend-DD2C00?logo=firebase&logoColor=white)
 
-[Fitur](#fitur) · [Arsitektur](#arsitektur) · [Hasil pengujian](#hasil-pengujian) · [Instalasi](#instalasi) · [Keamanan](#keamanan) · [Batasan](#batasan)
+**[📖 Guidebook](https://suryadermawan19.github.io/adas-fleet-monitoring/)** · [Fitur](#fitur) · [Arsitektur](#arsitektur) · [Hasil pengujian](#hasil-pengujian) · [Instalasi](#instalasi) · [Keamanan](#keamanan) · [Batasan](#batasan)
 
 </div>
 
@@ -107,6 +107,7 @@ Baca angka ini bersama bagian [Batasan](#batasan).
 │   ├── src/                Aplikasi React
 │   ├── simulator/          Simulator dua armada, tanpa perangkat keras
 │   └── *.rules             Aturan keamanan Firebase
+├── docs/                   Guidebook pemasangan, pengoperasian, dan pengembangan
 └── DAFTAR_KODE.md          Fungsi setiap berkas
 ```
 
